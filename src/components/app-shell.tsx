@@ -27,17 +27,24 @@ const navigation = [
   { label: "Verification centre", href: "/verification-centre", icon: BadgeCheck },
 ];
 
-function Brand() {
+function Brand({ dark = false }: { dark?: boolean }) {
   return (
     <Link href="/" className="flex items-center gap-3" aria-label="MarkTrial overview">
-      <span className="flex size-10 items-center justify-center rounded-xl bg-[#142b4a] text-white">
-        <ShieldCheck aria-hidden="true" size={21} strokeWidth={2.2} />
+      <span className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#4c91c5] to-[#28739f] text-white shadow-sm shadow-sky-950/20">
+        <ShieldCheck aria-hidden="true" size={21} strokeWidth={2} />
       </span>
       <span className="min-w-0">
-        <span className="block text-base font-semibold leading-5 tracking-tight text-slate-950">
+        <span
+          className={cn(
+            "block text-base font-semibold leading-5 tracking-tight",
+            dark ? "text-white" : "text-slate-950",
+          )}
+        >
           MarkTrial
         </span>
-        <span className="block text-[11px] leading-4 text-slate-500">Track. Verify. Trust.</span>
+        <span className={cn("block text-[11px] leading-4", dark ? "text-slate-400" : "text-slate-500")}>
+          Track. Verify. Trust.
+        </span>
       </span>
     </Link>
   );
@@ -70,11 +77,20 @@ function NavigationLinks({ mobile = false }: { mobile?: boolean }) {
               "flex items-center gap-3 rounded-xl text-sm font-medium transition-colors",
               mobile ? "px-3 py-2.5" : "px-3 py-2.5",
               active
-                ? "bg-[#edf3fa] text-[#17385f]"
-                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                ? mobile
+                  ? "bg-[#eaf2f8] text-[#17385f]"
+                  : "bg-white/10 text-white shadow-sm ring-1 ring-white/10"
+                : mobile
+                  ? "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  : "text-slate-300 hover:bg-white/5 hover:text-white",
             )}
           >
-            <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
+            <Icon
+              aria-hidden="true"
+              size={18}
+              strokeWidth={1.8}
+              className={active && !mobile ? "text-sky-300" : undefined}
+            />
             <span>{item.label}</span>
           </Link>
         );
@@ -85,30 +101,30 @@ function NavigationLinks({ mobile = false }: { mobile?: boolean }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-[#f7f9fc] text-slate-900">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-slate-200 bg-white px-4 py-6 lg:flex">
+    <div className="min-h-screen bg-[#f4f7fb] text-slate-900">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[272px] flex-col border-r border-slate-800 bg-[#111c32] px-4 py-6 text-white lg:flex">
         <div className="px-2">
-          <Brand />
+          <Brand dark />
         </div>
-        <div className="mt-9 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-          Workspace
+        <div className="mt-10 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+          Academic operations
         </div>
         <div className="mt-3">
           <NavigationLinks />
         </div>
         <div className="mt-auto space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-800">
-              <span className="size-2 rounded-full bg-teal-500" />
+          <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-slate-100">
+              <span className="size-2 rounded-full bg-emerald-400 ring-4 ring-emerald-400/10" />
               Demo environment
             </div>
-            <p className="mt-2 text-xs leading-5 text-slate-500">
+            <p className="mt-2 text-xs leading-5 text-slate-400">
               Fictional data only. No university systems are connected.
             </p>
           </div>
           <Link
             href="/login"
-            className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
           >
             Demo sign-in
             <ArrowUpRight aria-hidden="true" size={16} />
@@ -116,8 +132,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="lg:pl-[264px]">
-        <header className="border-b border-slate-200 bg-white lg:hidden">
+      <div className="lg:pl-[272px]">
+        <header className="border-b border-slate-200/80 bg-white lg:hidden">
           <div className="flex items-center justify-between px-4 py-3">
             <Brand />
             <Badge variant="info">DEMO MODE</Badge>
@@ -127,19 +143,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <header className="hidden h-[68px] items-center justify-between border-b border-slate-200 bg-white px-8 lg:flex">
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <span>{institution.name}</span>
-            <span aria-hidden="true" className="text-slate-300">/</span>
-            <span className="font-medium text-slate-700">{institution.academicYear}</span>
+        <header className="hidden h-[72px] items-center justify-between border-b border-slate-200/80 bg-white/95 px-8 lg:flex">
+          <div className="flex items-center gap-3">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+              <Building2 aria-hidden="true" size={17} />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-slate-800">{institution.name}</p>
+              <p className="mt-0.5 text-xs text-slate-500">Academic year {institution.academicYear}</p>
+            </div>
           </div>
           <div className="flex items-center gap-3">
             <Badge variant="info">DEMO MODE</Badge>
-            <span className="text-sm text-slate-500">Prototype workspace</span>
+            <span className="text-xs font-medium text-slate-500">Prototype workspace</span>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 sm:py-9 lg:px-8 lg:py-10">
+        <main className="mx-auto w-full max-w-[1480px] px-4 py-7 sm:px-6 sm:py-9 lg:px-10 lg:py-10">
           {children}
           <footer className="mt-12 border-t border-slate-200 pt-5 text-xs leading-5 text-slate-500">
             MarkTrial is an innovation-event prototype. All records shown are fictional and for demonstration only.

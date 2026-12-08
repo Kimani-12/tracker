@@ -14,14 +14,14 @@ export function PageHeading({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-7 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-8 flex flex-col gap-5 border-b border-slate-200/80 pb-7 sm:mb-9 sm:flex-row sm:items-end sm:justify-between">
       <div className="max-w-3xl">
         <div className="mb-2 flex items-center gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{eyebrow}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-sky-800">{eyebrow}</p>
           <Badge variant="info">DEMO</Badge>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-[30px]">{title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 sm:text-[15px]">{description}</p>
+        <h1 className="text-[27px] font-semibold leading-tight tracking-[-0.035em] text-slate-950 sm:text-[34px]">{title}</h1>
+        <p className="mt-2.5 max-w-2xl text-sm leading-6 text-slate-600 sm:text-[15px]">{description}</p>
       </div>
       {children}
     </div>
