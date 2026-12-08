@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MarkTrial
 
-## Getting Started
+MarkTrial is a demo of an academic marks tracking and accountability platform. It illustrates how a university could monitor assessment records alongside its existing academic systems. It is an innovation-event prototype, not a production marks-management or university ERP system.
 
-First, run the development server:
+**Track. Verify. Trust.**
+
+## Run locally
+
+Requirements: Node.js 20.9 or later and npm.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). Use `/login` for the demo entry screen.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Sections
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Overview: live demo-state totals, recent event activity and a clear statement of the prototype's purpose and integration limits.
+- Student portal: a four-year marks journey with year, unit, assessment, unresolved marks and notification views.
+- Institutional dashboard: persisted tracking-state summaries, department/year/semester/unit/status filters, unresolved-mark investigation, simulated connector activity, and assessment event timelines.
+- Integration centre: future connector concepts; no live systems are connected.
+- Simulation control centre: presenter-ready overdue-mark scenario, event-driven assessment lifecycle simulation and persisted local demo state.
+- Verification centre: a local SHA-256 hash-linked demonstration ledger for accepted tracking events, with chain verification, safe retries, and a disposable tamper test. No Hyperledger Fabric network is configured.
 
-## Learn More
+Every record and institution in the app is fictional. Student assessment records are read-only; marks entry, course registration, authentication, live university connectors, and a deployed permissioned blockchain are intentionally out of scope. Simulated tracking events are persisted locally on the application server; missing-mark reports are saved to browser local storage as demo references only.
 
-To learn more about Next.js, take a look at the following resources:
+See [DEMO_GUIDE.md](./DEMO_GUIDE.md) for the suggested three-to-five-minute presentation sequence, reset steps and safe tamper demonstration.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project structure
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `src/app`: App Router pages and route-group layout.
+- `src/components`: shared workspace layout and reusable UI components.
+- `src/components/student`: student journey timeline, notification feed and local report action.
+- `src/components/simulation`: event simulation controls.
+- `src/components/institutional`: institutional monitoring dashboard and live demo-state refresh.
+- `src/components/verification`: verification centre and student/institutional evidence presentation.
+- `src/components/ui`: shadcn/ui components.
+- `src/data/demo-data.ts`: fictional institution and sample directory data.
+- `src/data/student-journey.ts`: four-year registrations, assessment tracking records, workflow and notification fixtures.
+- `src/lib/tracking`: connector contract, event processor, simulated connector and local state store.
+- `src/lib/verification`: ledger adapter contract, privacy-minimized SHA-256 evidence, local hash-chain adapter and verification service.
+- `src/lib/institutional-monitoring.ts`: institution-level aggregates and assessment rows derived from the shared tracking state.
+- `tests/verification-ledger.test.ts`: focused hash-chain and integrity tests.
+- `src/config/tracking-deadlines.ts`: configurable demonstration deadlines.
+- `src/types`: academic domain types.
+- `src/lib`: formatting and data lookup utilities.
 
-## Deploy on Vercel
+Student portal routes include `/student-portal/year/[year]`, `/student-portal/unit/[unitId]`, `/student-portal/assessment/[assessmentId]`, `/student-portal/missing-marks`, and `/student-portal/notifications`. The institutional dashboard is at `/institutional-dashboard`, with event-level assessment history at `/institutional-dashboard/assessment/[assessmentId]`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The simulation centre persists state to `.marktrial-demo/tracking-state.json` (ignored by Git). The fictional institution sample includes six students across three departments and four academic years; the student portal remains scoped to Avery's four-year journey. The institutional dashboard reads the same persisted state and refreshes it every five seconds while open; it does not maintain a separate administrative dataset. The dashboard distinguishes accepted participation events from registrations and fixture snapshots. This local file store is suitable for the single-instance prototype only; production use requires a shared database, authentication/authorization, deployment-safe transactions, retention policies, and connector-specific security controls.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The verification adapter records only a unique event reference, a one-way pseudonymous assessment reference, event type and timestamp, their SHA-256 evidence hash, and hash-chain/transaction references. The evidence hash covers those minimal metadata fields, not the event payload or mark. Student identifiers, marks, and payloads remain in the tracking store and are not written to the ledger. A hash can reveal later changes to the recorded evidence; it does not establish that the source event was truthful. The local adapter is a single-instance demonstration, not a distributed blockchain or a Hyperledger Fabric deployment. `MARKTRIAL_DEMO_LEDGER_UNAVAILABLE=1` can be set in the server environment to demonstrate that tracking still accepts events while ledger submissions remain pending.
+
+Run `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build` to validate the project.
