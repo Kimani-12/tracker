@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 
 import { readTrackingState } from "@/lib/tracking/demo-state-store";
 import {
@@ -7,6 +7,7 @@ import {
 import { localHashChainLedger } from "@/lib/verification/local-hash-chain-adapter";
 
 export async function GET() {
+  await connection();
   try {
     const state = await readTrackingState();
     return NextResponse.json(

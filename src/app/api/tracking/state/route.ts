@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 
 import { readTrackingState } from "@/lib/tracking/demo-state-store";
 
 export async function GET() {
+  await connection();
   try {
     const state = await readTrackingState();
     return NextResponse.json(state, {
