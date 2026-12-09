@@ -19,9 +19,9 @@ incoming events are fictional and simulated.
 
 1. **Overview** (`/`) — introduce the longitudinal tracking idea and show counts derived from the shared six-student demo dataset. Point out that no live university system is connected.
 2. **Simulation Control** (`/simulation-centre`) — choose **Reset demonstration**, then **Load prepared scenario**. This creates a Year 3 assessment using the real event API and resets any previous simulation activity.
-3. Choose **Trigger next event · confirm participation**. Open the affected student record and show the source-confirmed processing stage while no mark is published.
+3. Choose **Confirm student participation**. Open the affected student record and show the confirmed stage while no mark is published.
 4. Choose **Advance demo clock · 30 days**. MarkTrial processes the deadline event and detects the overdue mark. Use the student and institutional record links to show the same Missing status in both views.
-5. Return to Simulation Control. Trigger **Submit marks**, then **Department receipt**, then **Publish result**. Open the student and institutional views again to show the updated lifecycle and the published demo result.
+5. In the Presenter scenario, enter a fictional score (78 is pre-filled), then choose **Submit entered mark**. Explain that tracking now shows Processing; open the student record to show the updated journey but no unpublished score. Return to Simulation Control, confirm department receipt, then choose **Publish result**. Only at publication is the score written to shared tracking; reopen the student record to show the published mark and complete journey.
 6. Choose **Inspect publication evidence**. In the Verification Centre, inspect the event metadata and hash-chain verification status. Select **Run disposable tamper test** to show that an altered copy fails verification while the working ledger stays unchanged.
 
 The **Latest event**, **MarkTrial tracking**, and **Ledger evidence** indicators are separate: successful processing is not itself proof of ledger recording or verification.
@@ -35,4 +35,7 @@ The **Latest event**, **MarkTrial tracking**, and **Ledger evidence** indicators
 The state is stored as one versioned JSON row in Neon Postgres and is shared
 across app instances that use the same database. The site has no authentication:
 any visitor can change or reset the fictional shared demo state. Do not use it
-for real student records.
+for real student records. The presenter score remains in that browser until
+publication; after publication, it becomes part of the shared demo state. Do not
+refresh or leave the presenter page after entering the score but before
+publishing it, because the unpublished value is intentionally not persisted.

@@ -103,6 +103,7 @@ export function SimulationControlCentre() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<EventProcessingLogEntry | null>(null);
+  const [presenterMark, setPresenterMark] = useState("78");
 
   useEffect(() => {
     let active = true;
@@ -330,6 +331,7 @@ export function SimulationControlCentre() {
       setSelectedStudentId(demoStudentId);
       setSelectedYear(3);
       setSelectedUnitId("unit-cs301");
+      setPresenterMark("78");
       setFeedback(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Reset failed.");
@@ -353,6 +355,7 @@ export function SimulationControlCentre() {
       setSelectedYear(3);
       setSelectedUnitId(presenterAssessment.unitId);
       setSelectedAssessmentId("");
+      setPresenterMark("78");
 
       const result = await submitDraft({
         type: "assessment.created",
@@ -389,6 +392,16 @@ export function SimulationControlCentre() {
   const presenterRecord = state?.assessments.find(
     (record) => record.id === presenterAssessment.id,
   );
+  const presenterMarkValue = Number(presenterMark);
+  const presenterMarkIsValid =
+    presenterMark.trim() !== "" &&
+    Number.isFinite(presenterMarkValue) &&
+    presenterMarkValue >= 0 &&
+    presenterMarkValue <= 100;
+  const presenterMarkIsPublished = presenterRecord?.status === "Published";
+  const presenterMarkDisplay = presenterMarkIsPublished
+    ? String(presenterRecord?.mark ?? presenterMark)
+    : presenterMark;
   const presenterReady = hasPresenterEvent("assessment.created");
   const clockAdvanced = hasPresenterEvent("tracking.deadline-simulated");
   const canAdvancePresenterClock =
@@ -431,6 +444,13 @@ export function SimulationControlCentre() {
 
   async function triggerNextPresenterEvent() {
     if (!nextPresenterEvent) return;
+    if (
+      (nextPresenterEvent === "marks.submitted" ||
+        nextPresenterEvent === "marks.published") &&
+      !presenterMarkIsValid
+    ) {
+      return;
+    }
     let draft: TrackingEventDraft;
     switch (nextPresenterEvent) {
       case "participation.confirmed":
@@ -470,7 +490,7 @@ export function SimulationControlCentre() {
           academicYear: presenterAssessment.academicYear,
           unitId: presenterAssessment.unitId,
           assessmentId: presenterAssessment.id,
-          payload: { mark: 78 },
+          payload: { mark: presenterMarkValue },
         };
         break;
     }
@@ -604,20 +624,26 @@ export function SimulationControlCentre() {
             <button
               type="button"
               onClick={triggerNextPresenterEvent}
-              disabled={busy || !canTriggerPresenterEvent}
+              disabled={
+                busy ||
+                !canTriggerPresenterEvent ||
+                ((nextPresenterEvent === "marks.submitted" ||
+                  nextPresenterEvent === "marks.published") &&
+                  !presenterMarkIsValid)
+              }
               className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-900 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ArrowRight aria-hidden="true" size={15} />
               {nextPresenterEvent === "participation.confirmed"
-                ? "Trigger next event · confirm participation"
+                ? "Confirm student participation"
                 : nextPresenterEvent === "marks.submitted"
-                  ? "Trigger next event · submit marks"
+                  ? `Submit entered mark · ${presenterMark}%`
                   : nextPresenterEvent === "department.received"
-                    ? "Trigger next event · department receipt"
+                    ? "Confirm department received marks"
                     : nextPresenterEvent === "marks.published"
-                      ? "Trigger next event · publish result"
+                      ? `Publish result · ${presenterMark}%`
                       : canAdvancePresenterClock
-                        ? "Advance the clock next"
+                        ? "Use “Advance demo clock” next"
                         : "Scenario complete"}
             </button>
             <button
@@ -633,14 +659,43 @@ export function SimulationControlCentre() {
 
           {presenterReady && presenterRecord ? (
             <>
+              <div className="grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-3 sm:grid-cols-[minmax(180px,0.35fr)_1fr] sm:items-center">
+                <label className="block text-xs font-medium text-slate-700">
+                  Fictional mark to enter
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      value={presenterMarkDisplay}
+                      disabled={busy || presenterMarkIsPublished}
+                      onChange={(event) => setPresenterMark(event.target.value)}
+                      aria-describedby="presenter-mark-help"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                    />
+                    <span className="text-sm text-slate-500">/ 100</span>
+                  </div>
+                </label>
+                <p id="presenter-mark-help" className="text-xs leading-5 text-slate-600">
+                  {presenterMarkIsPublished
+                    ? `Published to the student record: ${presenterMarkDisplay}%.`
+                    : hasPresenterEvent("marks.submitted")
+                      ? `Entered score: ${presenterMarkDisplay}%. The record is Processing; the student cannot see this score until you publish the result.`
+                      : "Enter a demo score to follow through the steps. It stays in this browser and is only saved to shared tracking when you publish the result."}
+                  {!presenterMarkIsValid && !presenterMarkIsPublished
+                    ? " Enter a score from 0 to 100 to continue."
+                    : ""}
+                </p>
+              </div>
               <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {[
-                  ["Assessment created", hasPresenterEvent("assessment.created")],
-                  ["Participation confirmed", hasPresenterEvent("participation.confirmed")],
-                  ["Deadline passed · missing detected", clockAdvanced && presenterRecord.status === "Missing"],
-                  ["Marks submitted", hasPresenterEvent("marks.submitted")],
-                  ["Department receipt confirmed", hasPresenterEvent("department.received")],
-                  ["Result published", hasPresenterEvent("marks.published")],
+                  ["Assessment scheduled", hasPresenterEvent("assessment.created")],
+                  ["Student participation confirmed", hasPresenterEvent("participation.confirmed")],
+                  ["Deadline passed · missing mark flagged", clockAdvanced && presenterRecord.status === "Missing"],
+                  ["Mark submitted for processing", hasPresenterEvent("marks.submitted")],
+                  ["Department received the marks", hasPresenterEvent("department.received")],
+                  ["Result published to student", hasPresenterEvent("marks.published")],
                 ].map(([label, complete]) => (
                   <li
                     key={String(label)}
