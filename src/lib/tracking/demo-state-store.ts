@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 
 import { createInitialTrackingState } from "@/lib/tracking/tracking-engine";
 import type {
@@ -9,9 +7,28 @@ import type {
   TrackingState,
 } from "@/types/academic";
 
-const stateDirectory = path.join(process.cwd(), ".marktrial-demo");
-const statePath = path.join(stateDirectory, "tracking-state.json");
+const stateRowId = 1;
+const maxWriteAttempts = 12;
 let mutationQueue: Promise<void> = Promise.resolve();
+let databaseClient: NeonQueryFunction<false, false> | undefined;
+
+type VersionedState = {
+  state: TrackingState;
+  version: number;
+  changed: boolean;
+};
+
+function getDatabase() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error(
+      "DATABASE_URL is required. Configure a Neon Postgres connection string before using MarkTrial.",
+    );
+  }
+
+  if (!databaseClient) databaseClient = neon(connectionString);
+  return databaseClient;
+}
 
 function isTrackingState(value: unknown): value is TrackingState {
   if (!value || typeof value !== "object") return false;
@@ -119,68 +136,134 @@ function needsFixtureDatasetMigration(state: TrackingState) {
   );
 }
 
-async function writeState(state: TrackingState) {
-  await mkdir(stateDirectory, { recursive: true });
-  const temporaryPath = path.join(stateDirectory, `tracking-state-${randomUUID()}.tmp`);
-  await writeFile(temporaryPath, JSON.stringify(state, null, 2), "utf8");
-  await rename(temporaryPath, statePath);
+function normalizeState(value: unknown) {
+  const parsed =
+    typeof value === "string" ? (JSON.parse(value) as unknown) : value;
+  if (!isTrackingState(parsed)) {
+    throw new Error(
+      "Saved MarkTrial demo state has an unsupported format. Reset the demo state to continue.",
+    );
+  }
+
+  const stored = parsed as TrackingState & {
+    ledgerEntries?: unknown;
+    ledgerSubmissions?: unknown;
+  };
+  if (
+    (stored.ledgerEntries !== undefined &&
+      (!Array.isArray(stored.ledgerEntries) ||
+        !stored.ledgerEntries.every(isLedgerEntry))) ||
+    (stored.ledgerSubmissions !== undefined &&
+      (!Array.isArray(stored.ledgerSubmissions) ||
+        !stored.ledgerSubmissions.every(isLedgerSubmission)))
+  ) {
+    throw new Error(
+      "Saved MarkTrial ledger state has an unsupported format. Reset the demo state to continue.",
+    );
+  }
+
+  const migrated = migrateLedgerState(parsed);
+  const state = needsFixtureDatasetMigration(migrated.state)
+    ? createInitialTrackingState()
+    : migrated.state;
+
+  return {
+    state,
+    changed: migrated.changed || state !== migrated.state,
+  };
+}
+
+async function readStoredState(): Promise<VersionedState | null> {
+  const rows = await getDatabase()`
+    SELECT state, version
+    FROM marktrial_demo_state
+    WHERE id = ${stateRowId}
+  `;
+  const row: unknown = rows[0];
+  if (row === undefined) return null;
+  if (
+    !row ||
+    typeof row !== "object" ||
+    !("state" in row) ||
+    !("version" in row)
+  ) {
+    throw new Error("Neon returned an invalid MarkTrial state row.");
+  }
+
+  const version =
+    typeof row.version === "number" ? row.version : Number(row.version);
+  if (!Number.isSafeInteger(version) || version < 1) {
+    throw new Error("Saved MarkTrial database version is invalid.");
+  }
+
+  return { ...normalizeState(row.state), version };
+}
+
+async function insertInitialState() {
+  const initialState = createInitialTrackingState();
+  await getDatabase()`
+    INSERT INTO marktrial_demo_state (id, state, version)
+    VALUES (${stateRowId}, ${JSON.stringify(initialState)}::jsonb, 1)
+    ON CONFLICT (id) DO NOTHING
+  `;
+}
+
+async function saveState(
+  state: TrackingState,
+  expectedVersion: number,
+): Promise<boolean> {
+  const rows = await getDatabase()`
+    UPDATE marktrial_demo_state
+    SET state = ${JSON.stringify(state)}::jsonb,
+        version = version + 1,
+        updated_at = now()
+    WHERE id = ${stateRowId} AND version = ${expectedVersion}
+    RETURNING version
+  `;
+  return rows.length > 0;
+}
+
+async function readVersionedState(): Promise<VersionedState> {
+  for (let attempt = 0; attempt < maxWriteAttempts; attempt += 1) {
+    const stored = await readStoredState();
+    if (!stored) {
+      await insertInitialState();
+      continue;
+    }
+
+    if (!stored.changed) return stored;
+    if (await saveState(stored.state, stored.version)) {
+      return {
+        state: stored.state,
+        version: stored.version + 1,
+        changed: false,
+      };
+    }
+  }
+
+  throw new Error(
+    "MarkTrial state changed too frequently to load safely. Please retry the request.",
+  );
 }
 
 export async function readTrackingState(): Promise<TrackingState> {
-  try {
-    const storedFile = await readFile(statePath, "utf8");
-    const parsed: unknown = JSON.parse(storedFile);
-    if (!isTrackingState(parsed)) {
-      throw new Error(
-        "Saved MarkTrial demo state has an unsupported format. Reset the demo state to continue.",
-      );
-    }
-    const stored = parsed as TrackingState & {
-      ledgerEntries?: unknown;
-      ledgerSubmissions?: unknown;
-    };
-    if (
-      (stored.ledgerEntries !== undefined &&
-        (!Array.isArray(stored.ledgerEntries) ||
-          !stored.ledgerEntries.every(isLedgerEntry))) ||
-      (stored.ledgerSubmissions !== undefined &&
-        (!Array.isArray(stored.ledgerSubmissions) ||
-          !stored.ledgerSubmissions.every(isLedgerSubmission)))
-    ) {
-      throw new Error(
-        "Saved MarkTrial ledger state has an unsupported format. Reset the demo state to continue.",
-      );
-    }
-
-    const migrated = migrateLedgerState(parsed);
-    const state = needsFixtureDatasetMigration(migrated.state)
-      ? createInitialTrackingState()
-      : migrated.state;
-    if (migrated.changed || state !== migrated.state) await writeState(state);
-    return state;
-  } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "ENOENT"
-    ) {
-      const initialState = createInitialTrackingState();
-      await writeState(initialState);
-      return initialState;
-    }
-    throw error;
-  }
+  const { state } = await readVersionedState();
+  return state;
 }
 
 export async function updateTrackingState<T>(
   update: (state: TrackingState) => { state: TrackingState; result: T },
 ): Promise<T> {
   const operation = mutationQueue.then(async () => {
-    const currentState = await readTrackingState();
-    const { state, result } = update(currentState);
-    await writeState(state);
-    return result;
+    for (let attempt = 0; attempt < maxWriteAttempts; attempt += 1) {
+      const current = await readVersionedState();
+      const { state, result } = update(current.state);
+      if (await saveState(state, current.version)) return result;
+    }
+
+    throw new Error(
+      "MarkTrial state changed too frequently to update safely. Please retry the request.",
+    );
   });
   mutationQueue = operation.then(
     () => undefined,
@@ -192,8 +275,14 @@ export async function updateTrackingState<T>(
 export async function resetTrackingState(): Promise<TrackingState> {
   const operation = mutationQueue.then(async () => {
     const state = createInitialTrackingState();
-    await writeState(state);
-    return state;
+    for (let attempt = 0; attempt < maxWriteAttempts; attempt += 1) {
+      const current = await readVersionedState();
+      if (await saveState(state, current.version)) return state;
+    }
+
+    throw new Error(
+      "MarkTrial state changed too frequently to reset safely. Please retry the request.",
+    );
   });
   mutationQueue = operation.then(
     () => undefined,

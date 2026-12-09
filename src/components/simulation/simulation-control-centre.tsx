@@ -950,7 +950,8 @@ export function SimulationControlCentre() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs leading-5 text-slate-500">
-        Changes are persisted in <code className="rounded bg-slate-100 px-1 py-0.5">.marktrial-demo/tracking-state.json</code> on this server. This prototype store is local to one app instance and is not suitable for production or multi-instance deployment.
+        Changes are saved to the shared Neon demo-state database. Resetting the
+        demonstration affects every visitor using this deployment.
       </div>
     </div>
   );

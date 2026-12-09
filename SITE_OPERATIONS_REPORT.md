@@ -15,7 +15,14 @@ registration, or a deployed blockchain.
 
 ## 2. Starting the site
 
-Requirements: Node.js 20.9 or later and npm.
+Requirements: Node.js 20.9 or later, npm, and a Neon Postgres database.
+
+1. Create a Neon project and run [`db/neon-schema.sql`](./db/neon-schema.sql)
+   in its SQL editor.
+2. Add the database connection string as `DATABASE_URL` in a root-level
+   `.env.local` file. Keep it secret; do not commit it or use a
+   `NEXT_PUBLIC_` prefix.
+3. Install dependencies and start the app:
 
 ```bash
 npm install
@@ -24,7 +31,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The `/login` page is a
 demo entry screen; selecting **Enter demo workspace** opens the overview. No
-account is needed.
+account is needed. See [`VERCEL_DEPLOYMENT.md`](./VERCEL_DEPLOYMENT.md) for
+deployment steps.
 
 ## 3. Workspace navigation
 
@@ -196,21 +204,24 @@ prove that the original source event was truthful.
 
 ## 10. State, refresh, and reset behavior
 
-- Simulated tracking events and ledger state are stored on the application
-  server in `.marktrial-demo/tracking-state.json`. State survives refreshes and
-  restarts of that app instance.
-- This file-based store is local to one app instance. It is not a shared
-  database and is not suitable for multi-instance production deployment.
+- Simulated tracking events and ledger state are stored in the shared Neon
+  Postgres database configured through the server-only `DATABASE_URL` setting.
+  The state is stored as a versioned JSON row. Concurrent writes use version
+  checks and retry rather than silently replacing newer state.
+- The database is shared by all app instances configured with the same
+  connection string. A reset therefore affects all visitors to that deployment.
 - The institutional dashboard refreshes its tracking snapshot every five
   seconds. The Verification centre also refreshes verification state every
   five seconds.
 - Missing-mark report references are separate from server tracking state and
   are stored in the user's browser local storage.
 - Resetting or loading the prepared scenario clears prior simulation and
-  ledger state for the app instance. Because the state is shared by the demo
-  instance, another user viewing the same instance will also see the reset.
+  ledger state in the shared database, so other visitors also see the reset.
 - The integrity demonstration uses a disposable copy and should leave the
   working ledger unchanged.
+- The app has no authentication or authorization. Anyone who can reach the
+  deployed demo can change or reset the shared fictional state. Do not use it
+  for real student records.
 
 ## 11. Troubleshooting
 

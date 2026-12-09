@@ -9,7 +9,11 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. All university records and incoming events are fictional and simulated.
+Before starting the app, configure `DATABASE_URL` in a root-level `.env.local`
+with your Neon Postgres connection string and apply [`db/neon-schema.sql`](./db/neon-schema.sql)
+to that Neon database. See [`VERCEL_DEPLOYMENT.md`](./VERCEL_DEPLOYMENT.md)
+for setup details. Open `http://localhost:3000`. All university records and
+incoming events are fictional and simulated.
 
 ## Suggested 3–5 minute sequence
 
@@ -28,4 +32,7 @@ The **Latest event**, **MarkTrial tracking**, and **Ledger evidence** indicators
 - **Load prepared scenario** also resets first, then creates the scenario assessment through MarkTrial's normal event-processing route.
 - After the tamper test, use **Reset demonstration** if you want to restore the initial fixture-only state. The integrity test itself never modifies the working ledger.
 
-The state is stored in `.marktrial-demo/tracking-state.json` on the app server and survives refreshes and restarts of that single instance. This is local prototype persistence, not a shared or production database.
+The state is stored as one versioned JSON row in Neon Postgres and is shared
+across app instances that use the same database. The site has no authentication:
+any visitor can change or reset the fictional shared demo state. Do not use it
+for real student records.
